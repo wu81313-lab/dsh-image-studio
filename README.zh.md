@@ -45,14 +45,15 @@ sunburst_image_card(path="<脚本输出的路径>", prompt="<提示词>",
 
 ## 安装
 
-推荐方式（这样才会出现在「已安装」列表里）：
-
 ```sh
 dsh plugin --profile web add github:wu81313-lab/dsh-image-studio
 ```
 
-`dsh plugin --profile <name> …` 实际是代理到该 profile 目录里的 pnpm，
-包会被写进 profile `package.json` 的 `dependencies` / `dsh.profile.bundles`，重启 DSH 后生效。
+`dsh plugin --profile <name> …` 实际是代理到该 profile 目录里的 pnpm，CLI 会把包同时写进 profile
+`package.json` 的 **`dependencies` 和 `dsh.profile.bundles`**——后半句才是 DSH 把它当作插件 bundle
+加载的原因，也是它出现在插件市场「已安装」里的原因。
+
+bundle 的配置层在启动时合成，所以安装后 **重启一次 DSH**，并刷新一次浏览器页面以加载前端 bundle。
 包自带的 `cordis.patch.yml` 负责挂载：
 
 ```yaml
@@ -61,10 +62,10 @@ dsh plugin --profile web add github:wu81313-lab/dsh-image-studio
       name: "dsh-image-studio"
 ```
 
-另一种方式是从 `$DSH_HOME/profiles/<profile>/cordis.patch.yml` 插入同一行，**完全不需要重启**：
+若想**完全不重启**，就把同一段插入放到 `$DSH_HOME/profiles/<profile>/cordis.patch.yml`：
 web profile 对该文件是实时重载（`patchReload: live`），Host 半（工具和两条路由）立即生效，
-浏览器刷新一次页面即可加载前端 bundle。注意 `dsh.profile.bundles` 与 patch 文件插入
-**不要同时挂载同一个 entry id**。
+刷新页面即可加载前端。注意两种方式**不要同时使用**——`dsh.profile.bundles` 与 patch 文件插入
+不能把同一个 entry id 挂载两次。
 
 ## 环境要求
 

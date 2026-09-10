@@ -51,15 +51,18 @@ Press **生成** and the plugin:
 
 ## Install
 
-Recommended (this is what makes the plugin show up as an installed plugin):
-
 ```sh
 dsh plugin --profile web add github:wu81313-lab/dsh-image-studio
 ```
 
-`dsh plugin --profile <name> …` proxies to pnpm inside that profile, so the package lands in
-`dsh.profile.bundles` / `dependencies` of the profile's `package.json`. Restart DSH afterwards — the
-bundle list is read at boot. Meanwhile the plugin's own `cordis.patch.yml` mounts the entry:
+`dsh plugin --profile <name> …` proxies to pnpm inside that profile, and the CLI writes the package
+into **both** `dependencies` and `dsh.profile.bundles` of the profile's `package.json` — that second
+half is what makes DSH load it as a plugin bundle, and what makes it show up as installed in the
+plugin market.
+
+A bundle's layers are composed at boot, so **restart DSH once** after installing, and refresh the
+browser page so the client bundle is picked up. The plugin's own `cordis.patch.yml` is what mounts the
+entry:
 
 ```yaml
 - insert:
@@ -67,10 +70,11 @@ bundle list is read at boot. Meanwhile the plugin's own `cordis.patch.yml` mount
       name: "dsh-image-studio"
 ```
 
-Mounting it from `$DSH_HOME/profiles/<profile>/cordis.patch.yml` instead needs **no restart at all**:
-the web profile reloads that file live (`patchReload: live`), the Host half (the tool and the two
-routes) activates immediately, and a browser page refresh loads the client bundle. Note that
-`dsh.profile.bundles` and a patch-file insert must not both mount the same entry id.
+To mount it **without a restart**, put that same insert in
+`$DSH_HOME/profiles/<profile>/cordis.patch.yml` instead: the web profile reloads that file live
+(`patchReload: live`), the Host half (the tool and the two routes) activates immediately, and a page
+refresh loads the client bundle. Do not use both at once — `dsh.profile.bundles` and a patch-file
+insert must not mount the same entry id twice.
 
 ## Requirements
 
