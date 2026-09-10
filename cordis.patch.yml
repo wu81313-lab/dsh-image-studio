@@ -1,0 +1,7 @@
+# Bundle patch for dsh-image-studio. Mounted when this package is listed in the
+# profile's dsh.profile.bundles. The install used here instead appends the same
+# row to $DSH_HOME/profiles/web/cordis.patch.yml, which the web profile
+# hot-reloads (patchReload: live) and which therefore needs no restart.
+- insert:
+    - id: sunburst-image-card
+      name: "dsh-image-studio"
