@@ -48,6 +48,16 @@ generate_image(prompt="a polar bear on sea ice", size="3840x2160", model="gpt-im
 The command returns text only (size, model, bytes, absolute path) — DSH's command contract cannot
 emit tool cards, so ask the agent to "show that image" if you want the card.
 
+**Attachments are supported**: the command declares `input.attachments`, so dropping an image into
+the composer and sending
+
+```text
+/image turn the background into a blizzard
+```
+
+runs **image-to-image** (`/images/edits`) with the uploaded image as the base; no attachment means
+text-to-image. Only the first image is used; the size still comes from the default size or a leading `WxH`.
+
 ## Editor
 
 | Mode | Interaction | Base image sent upstream |
@@ -109,6 +119,11 @@ the latter is what makes DSH load it as a bundle. Bundle config is composed at s
 > otherwise every `pnpm install` resets this GitHub dependency back to upstream.
 
 ## Changelog
+
+**0.3.1**
+
+- /image now accepts image attachments (input.attachments): with an image it runs image-to-image, without one it runs text-to-image;
+- fix: the edit result wrapper was passed to the writer instead of its bytes.
 
 **0.3.0**
 
