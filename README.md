@@ -52,6 +52,19 @@ generate_image(prompt="…", size="3840x2160", model="gpt-image-2.6-sunburst")
 
 There is **no slash command** in this plugin: `/image` is the skill only.
 
+## What happens after Generate in the editor
+
+1. the editor closes immediately;
+2. the plugin writes the annotation / mask / crop artifacts, then queues **what you typed** as a user message
+   into the **current session** (`POST /dispatch` → `sessionController.prompt(request, signal)`, `mode: queue`);
+3. that message starts a **new turn** in the same conversation (no new session): your words come first, the base
+   image path and target size follow below a `——` separator;
+4. the agent calls `edit_image` (base + optional mask + size) and then `sunburst_image_card`;
+5. the new image appears at the end of the conversation while the old one stays for comparison.
+
+The plugin needs the current session id — taken from the tool view props (`sessionId`). When a dispatch is
+rejected the card shows the reason and falls back to the previous in-place redraw.
+
 ## Editor
 
 | Mode | Interaction | Base image sent upstream |

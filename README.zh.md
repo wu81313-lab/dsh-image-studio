@@ -53,6 +53,18 @@ generate_image(prompt="…", size="3840x2160", model="gpt-image-2.6-sunburst")
 - `model` 省略 → 用插件里「使用中」的模型。
 - 生成后 agent 再调用 `sunburst_image_card(path=…)` 就把结果渲染成卡片。
 
+## 编辑器点「生成」之后会发生什么
+
+1. 编辑器**立即关闭**；
+2. 插件把标注 / 蒙版 / 裁剪产物落盘，并把**你写的要求**作为一条用户消息投递进**当前会话**
+   （`POST /dispatch` → `sessionController.prompt(request, signal)`，`mode: queue`）；
+3. 这条消息触发**新的一轮**（继续同一个对话，不是新建会话）：首行是你的原话，底图路径与目标尺寸折叠在 `——` 之后；
+4. agent 在新一轮里调用 `edit_image`（底图 + 可选蒙版 + 尺寸）重绘，再用 `sunburst_image_card` 出卡片；
+5. 新图出现在对话末尾，旧图保留，可随时回溯对比。
+
+前提：插件需要知道当前会话 id —— 它来自工具视图 props 里的 `sessionId`。
+投递失败时卡片右下角会显示具体原因，并自动回退为本地就地重绘（旧行为），不会卡住。
+
 ## 三种编辑方式
 
 | 工具 | 用户操作 | 调用上游时用的底图 |
