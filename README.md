@@ -114,6 +114,12 @@ the latter is what makes DSH load it as a bundle. Bundle config is composed at s
 
 ## Changelog
 
+**0.4.0**
+
+- Generate now **dispatches into the current conversation**: the request plus annotation/mask/size is queued as a user message, starting a new turn whose card appears at the end (`POST /dispatch` + `sessionController.prompt`);
+- new `edit_image` tool (image-to-image with optional mask);
+- falls back to the previous in-place redraw when dispatch is unavailable.
+
 **0.3.4**
 
 - a result dock pops up bottom-right when a redraw finishes (image + locate source card + copy path).
