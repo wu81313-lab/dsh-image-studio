@@ -114,6 +114,10 @@ the latter is what makes DSH load it as a bundle. Bundle config is composed at s
 
 ## Changelog
 
+**0.3.3**
+
+- clicking Generate closes the editor immediately; the redraw runs in the background and the card swaps itself when done (with a live "generating… Ns" line and an inline error if it fails).
+
 **0.3.2**
 
 - all slash commands removed: `/image` is a skill only; the plugin no longer registers `commands`;
