@@ -1,6 +1,6 @@
 {
   "name": "dsh-image-studio",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "DeepSeek Harness plugin: inline conversation image card with an annotate/erase/resize editor that redraws through an OpenAI-compatible image API, plus a settings workbench and text-to-image tool/command.",
   "license": "MIT",
   "author": "wu81313-lab",
