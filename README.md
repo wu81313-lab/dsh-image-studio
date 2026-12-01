@@ -23,14 +23,26 @@ It also ships a settings panel (**图像工作台 / Image Workbench**) and text-
 | `GET/POST /dsh-image-studio/models` | list models from the configured endpoint |
 | `POST /dsh-image-studio/edit` | redraw: annotation / mask / crop + target size → `/images/edits` |
 
-## Two ways to trigger generation
+## Triggering generation
 
-### 1. Natural language (recommended, renders a card)
+### 1. Skill `/image` (recommended: attach the plugin to this conversation)
 
-Ask the agent for an image; it calls
+Type `/image` in the composer and pick the **image** skill, then just ask normally — for example
+"draw a polar bear on sea ice, 16:9".
+
+With the skill loaded, the agent runs `generate_image` (text-to-image) and then
+`sunburst_image_card` to render the result as a card. The size defaults to the plugin's
+**default size** and understands the usual ratios (1:1 / 16:9 / 9:16 / 4:3 / 3:4 / 3:2 / 2:3 / 21:9).
+
+The skill file lives at `~/.dsh/skills/image/SKILL.md` (or `.dsh/skills/` inside a workspace) and
+is picked up without restarting DSH.
+
+### 2. Natural language (no skill needed)
+
+Ask the agent to "generate a polar bear on sea ice with image-studio"; it calls
 
 ```text
-generate_image(prompt="a polar bear on sea ice", size="3840x2160", model="gpt-image-2.6-sunburst")
+generate_image(prompt="…", size="3840x2160", model="gpt-image-2.6-sunburst")
 ```
 
 - omit `size` → the plugin's **default size** is used; out-of-rule sizes are clamped
@@ -38,25 +50,7 @@ generate_image(prompt="a polar bear on sea ice", size="3840x2160", model="gpt-im
 - omit `model` → the model marked **in use** in the panel;
 - then `sunburst_image_card(path=…)` renders the result as a card.
 
-### 2. Slash command (no model round-trip)
-
-```text
-/image a polar bear on sea ice
-/image 3840x2160 a polar bear on sea ice   ← leading  WxH  overrides the size
-```
-
-The command returns text only (size, model, bytes, absolute path) — DSH's command contract cannot
-emit tool cards, so ask the agent to "show that image" if you want the card.
-
-**Attachments are supported**: the command declares `input.attachments`, so dropping an image into
-the composer and sending
-
-```text
-/image turn the background into a blizzard
-```
-
-runs **image-to-image** (`/images/edits`) with the uploaded image as the base; no attachment means
-text-to-image. Only the first image is used; the size still comes from the default size or a leading `WxH`.
+There is **no slash command** in this plugin: `/image` is the skill only.
 
 ## Editor
 
@@ -119,6 +113,11 @@ the latter is what makes DSH load it as a bundle. Bundle config is composed at s
 > otherwise every `pnpm install` resets this GitHub dependency back to upstream.
 
 ## Changelog
+
+**0.3.2**
+
+- all slash commands removed: `/image` is a skill only; the plugin no longer registers `commands`;
+- generation is triggered by the `/image` skill or plain natural language.
 
 **0.3.1**
 
