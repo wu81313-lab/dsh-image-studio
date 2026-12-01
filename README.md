@@ -114,6 +114,10 @@ the latter is what makes DSH load it as a bundle. Bundle config is composed at s
 
 ## Changelog
 
+**0.4.1**
+
+- inline Markdown images now get an Edit button when their `alt` starts with `sic-img:` (the path follows the prefix).
+
 **0.4.0**
 
 - Generate now **dispatches into the current conversation**: the request plus annotation/mask/size is queued as a user message, starting a new turn whose card appears at the end (`POST /dispatch` + `sessionController.prompt`);
