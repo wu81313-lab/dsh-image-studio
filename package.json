@@ -1,7 +1,7 @@
 {
   "name": "dsh-image-studio",
-  "version": "0.1.0",
-  "description": "DeepSeek Harness plugin: an inline conversation image card with a bottom-left edit button (annotate / erase / resize) that hands the edit back to the agent.",
+  "version": "0.3.0",
+  "description": "DeepSeek Harness plugin: inline conversation image card with an annotate/erase/resize editor that redraws through an OpenAI-compatible image API, plus a settings workbench and text-to-image tool/command.",
   "license": "MIT",
   "author": "wu81313-lab",
   "repository": {
@@ -21,7 +21,10 @@
     "inpaint",
     "mask",
     "crop",
-    "gpt-image"
+    "gpt-image",
+    "text-to-image",
+    "openai-compatible",
+    "image-generation"
   ],
   "type": "module",
   "main": "lib/index.mjs",

@@ -1,47 +1,106 @@
 # dsh-image-studio（中文说明）
 
-一个 DeepSeek Harness 插件：把生成好的图片**直接显示在对话里**，图片左下角有一个 **编辑** 按钮，
-点开就是 **标注 / 擦除 / 调整尺寸** 三种编辑方式；点「生成」后编辑结果会写成真实 PNG 文件，
-并作为一条新消息回到 agent 那里，下一轮就是一次普通的图片编辑请求。
+一个 DeepSeek Harness 插件：把图片**直接显示在对话卡片**里，卡片左下角有「编辑」按钮，
+点开可以做 **标注 / 擦除 / 调整尺寸**；点「生成」后由插件**自己调用 OpenAI 兼容接口重绘**并就地换图，
+不产生新消息、不占 agent 回合。另附「图像工作台」配置页与文生图入口。
 
-它是配合 `gpt-image-2-5-sunburst` 技能写的，但交接内容是纯文本 + 文件路径，任何图片生成流程都能用。
+## 功能一览
 
-## 它注册了什么
+| 能力 | 入口 |
+| --- | --- |
+| 对话内图片卡片（带编辑按钮） | 工具 `sunburst_image_card` |
+| 标注 / 擦除 / 调整尺寸 → 直接重绘 | 卡片上的「编辑」浮层（`/edit`） |
+| 文生图（模型可调用） | 工具 `generate_image` |
+| 文生图（人可直接敲） | 命令 `/image 一只北极熊站在浮冰上` |
+| 通道配置 / 拉模型 / 选模型 / 选尺寸 | 「图像工作台」页 + 插件详情页配置区 |
+
+## 注册了什么
 
 | 组成部分 | 注册位置 |
 | --- | --- |
-| `sunburst_image_card` 工具 | Host：`ctx.tools.register` |
-| 带编辑按钮的图片卡片 | Client 槽 `tool.call.toolview`，key `sunburst_image_card` |
+| `sunburst_image_card` 工具 | Host `ctx.tools.register` |
+| `generate_image` 工具 | Host `ctx.tools.register` |
+| `/image` 命令 | Host `ctx.commands.register`（服务缺失时静默跳过） |
+| 图片卡片 | Client 槽 `tool.call.toolview`，key `sunburst_image_card` |
 | 编辑器浮层 | Client 槽 `shell.overlay`，id `sunburst-image-editor` |
-| `GET /dsh-image-studio/image?path=…` | Host 路由：直接流式返回图片字节（不走 base64 RPC） |
-| `POST /dsh-image-studio/stage` | Host 路由：写入编辑产物并返回交接消息 |
+| 配置表单 | Client 槽 `plugins.bundle.config`（key `dsh-image-studio`）与 `plugins.detail.section` |
+| 侧栏「图像工作台」 | Client 槽 `sidebar.panellist` + `main` |
+| `GET /dsh-image-studio/image` | 直接流式返回图片字节（不走 base64 RPC） |
+| `GET/POST /dsh-image-studio/config` | 读写配置（Key 永不回显） |
+| `GET/POST /dsh-image-studio/models` | 用当前 Key 向上游拉模型列表 |
+| `POST /dsh-image-studio/edit` | 重绘：标注/蒙版/裁剪 + 目标尺寸 → 调 `/images/edits` 落盘 |
 
-生成完成后由 agent 调用：
+## 两种触发方式
+
+### 1. 自然语言（推荐，会出卡片）
+
+对 agent 说「生成一张北极熊站在浮冰上的照片」，agent 调用：
 
 ```text
-sunburst_image_card(path="<脚本输出的路径>", prompt="<提示词>",
-                    model="gpt-image-2.5-sunburst", size="3840x2160")
+generate_image(prompt="…", size="3840x2160", model="gpt-image-2.6-sunburst")
 ```
 
-卡片通过插件自己的同源路由读取文件，所以几 MB 的 4K PNG 和页面上的普通图片一样快。
+- `size` 省略 → 用插件里的「默认尺寸」；超出中转规则会自动夹取（16 对齐 / 最长边 / 像素上限）并在结果里注明。
+- `model` 省略 → 用插件里「使用中」的模型。
+- 生成后 agent 再调用 `sunburst_image_card(path=…)` 就把结果渲染成卡片。
+
+### 2. 斜杠命令（不消耗模型回合）
+
+```text
+/image 一只北极熊站在浮冰上
+/image 3840x2160 一只北极熊站在浮冰上     ← 开头写 宽x高 可临时覆盖尺寸
+```
+
+命令只返回文本结果（尺寸、模型、大小、绝对路径）——DSH 的命令契约不支持直接出工具卡片，
+所以想看卡片再说一句「显示这张图」即可。
 
 ## 三种编辑方式
 
-| 工具 | 用户操作 | 产出 |
+| 工具 | 用户操作 | 调用上游时用的底图 |
 | --- | --- | --- |
-| **标注** | 画笔 / 方框 / 箭头，可选颜色、粗细，支持撤销和清空 | `<原名>-edit-<时间戳>-annotated.png`：把笔迹烧进原图 |
-| **擦除** | 涂抹要去掉的区域 | `<原名>-edit-<时间戳>-mask.png`：**与原图同尺寸**的 RGBA PNG，透明像素恰好是涂抹区域（其余为不透明白/黑） |
-| **调整尺寸** | 拖动取景框（自由 / 1:1 / 3:2 / 2:3 / 16:9 / 9:16）、四角缩放，可改输出尺寸 | `<原名>-edit-<时间戳>-crop.png` + 目标尺寸 WxH |
+| **标注** | 画笔 / 方框 / 箭头，可选颜色与粗细，支持撤销、清空 | 把笔迹烧进原图后的 PNG |
+| **擦除** | 涂抹要去掉的区域 | 原图 + 同尺寸 RGBA 蒙版（透明处即涂抹区域） |
+| **调整尺寸** | 拖动取景框（自由 / 1:1 / 3:2 / 2:3 / 16:9 / 9:16）、四角缩放、直接改输出像素 | 裁剪后的 PNG + 目标 `size` |
 
-输出尺寸按 PackyAPI 的图片规则实时校验：宽高为 16 的倍数、最长边 ≤ 3840、长宽比 ≤ 3:1、
-总像素在 655360 到 8294400 之间。
+点「生成」后：插件把底图/蒙版/尺寸提交给 `POST /edit`，宿主调用 `{baseURL}/images/edits`，
+把结果写成 `gen-<时间戳>.png`（默认落在原图旁，可在「产物目录」里改），然后**就地替换卡片图片**。
 
-点 **生成** 之后，插件会：
+4K 图（3840×2160）实测约 **40–50 秒**，编辑器里会显示已等待秒数；不要在中途关掉面板（请求仍在跑，会照常落盘）。
 
-1. 把用户实际产生的文件写在**原图旁边**；
-2. 拼出一条消息：原图路径、各产物路径、目标尺寸、用户自己写的要求，并在末尾提醒
-   **蒙版尺寸必须与底图一致**——所以裁剪和擦除要分两轮做；
-3. 把这条消息填进输入框并发送，agent 在下一轮接手。
+## 尺寸规则（来自中转的实际校验）
+
+- 宽、高必须是 **16 的倍数**
+- 最长边 **≤ 3840 px**
+- 总像素 **≤ 8,294,400（8.29 MP）**
+
+可通过实测的常用尺寸（面板里点选即为默认尺寸）：
+
+| 比例 | 尺寸 | 像素 |
+| --- | --- | --- |
+| 1:1 | 2880×2880 | 8.29 MP |
+| 16:9 | 3840×2160 | 8.29 MP（默认） |
+| 9:16 | 2160×3840 | 8.29 MP |
+| 4:3 | 3200×2400 | 7.68 MP |
+| 3:4 | 2400×3200 | 7.68 MP |
+| 3:2 | 3504×2336 | 8.19 MP |
+| 2:3 | 2336×3504 | 8.19 MP |
+| 21:9 | 3840×1648 | 6.33 MP |
+
+满足上述三条的任意尺寸都能出图，也可以不传 `size` 让上游自选（`auto`）。
+
+## 配置与存储
+
+配置写在 **`$DSH_HOME/image-studio/config.json`**（默认 `~/.dsh/image-studio/config.json`），
+不改 profile 的 `cordis.patch.yml`，因此插件升级不会覆盖它。
+
+| 字段 | 说明 |
+| --- | --- |
+| `label` / `baseURL` / `apiKey` | 渠道名、OpenAI 兼容 `/v1` 地址、Key（页面永不回读） |
+| `model` / `models` | 「使用中」的模型 / 编辑器下拉可选模型 |
+| `defaultSize` | 默认出图尺寸，默认 `3840x2160` |
+| `maxEdge` / `maxRatio` / `minPixels` / `maxPixels` / `align16` | 编辑器校验规则（面板「高级」里可改） |
+| `sendSize` | 是否把目标尺寸作为 `size` 传给上游 |
+| `outputDir` | 产物目录；留空 = 原图旁 |
 
 ## 安装
 
@@ -49,41 +108,22 @@ sunburst_image_card(path="<脚本输出的路径>", prompt="<提示词>",
 dsh plugin --profile web add github:wu81313-lab/dsh-image-studio
 ```
 
-`dsh plugin --profile <name> …` 实际是代理到该 profile 目录里的 pnpm，CLI 会把包同时写进 profile
-`package.json` 的 **`dependencies` 和 `dsh.profile.bundles`**——后半句才是 DSH 把它当作插件 bundle
-加载的原因，也是它出现在插件市场「已安装」里的原因。
+CLI 会把包写进 profile `package.json` 的 **`dependencies` 和 `dsh.profile.bundles`**——后者才是
+DSH 把它当 bundle 加载的原因。bundle 配置在启动时合成，所以安装后 **重启一次 DSH**，
+再刷新浏览器页面加载前端 bundle。
 
-bundle 的配置层在启动时合成，所以安装后 **重启一次 DSH**，并刷新一次浏览器页面以加载前端 bundle。
-包自带的 `cordis.patch.yml` 负责挂载：
+> 本地改过代码的话，建议改成 `link:` 依赖（像其它本地插件一样），否则每次 `pnpm install`
+> 都会把这个 github 依赖重置回上游版本。
 
-```yaml
-- insert:
-    - id: sunburst-image-card
-      name: "dsh-image-studio"
-```
+## 变更记录
 
-若想**完全不重启**，就把同一段插入放到 `$DSH_HOME/profiles/<profile>/cordis.patch.yml`：
-web profile 对该文件是实时重载（`patchReload: live`），Host 半（工具和两条路由）立即生效，
-刷新页面即可加载前端。注意两种方式**不要同时使用**——`dsh.profile.bundles` 与 patch 文件插入
-不能把同一个 entry id 挂载两次。
+**0.3.0**
 
-## 环境要求
+- 重绘改为插件**直接调用接口**（`/images/edits`）就地换图，不再把结果交回输入框；
+- 新增「图像工作台」配置页（接口地址 / Key / 拉取模型 / 选择使用中的模型 / 尺寸选择 / 产物目录），
+  同时出现在插件详情页的配置区；
+- 新增 `generate_image` 工具与 `/image` 命令（文生图）；
+- 新增 `defaultSize`（默认 16:9 3840×2160），尺寸卡片可选、超限自动夹取；
+- 新增 `/config`、`/models`、`/edit` 路由；`apiKey` 只在宿主侧使用，页面不回显。
 
-- DeepSeek Harness，且使用 Web GUI。
-- 没有任何 npm 依赖：Host 半只用 Node 内置模块；前端半从页面模块表取 `react`
-  （声明为可选 peerDependency）。
-- 必须是 Web profile：卡片是客户端槽注册，图片/暂存路由注册在 `ctx.webServer` 上。
-
-## 已知边界
-
-- 蒙版始终按**原图**尺寸生成——这是蒙版重绘的预期语义，也是交接消息里要求「裁剪与擦除分两轮」的原因。
-- `GET /dsh-image-studio/image` 会读取本地文件，仅限图片扩展名
-  （`.png .jpg .jpeg .webp .gif .bmp .avif`），与 GUI 同源。
-- `POST /dsh-image-studio/stage` 接收 data URL 形式的 JSON，解码后用 `fs.writeFileSync` 落盘，
-  请求体上限 128 MiB。
-- 卡片按工具名 keyed，所以装上插件后，历史对话里已有的卡片也会立刻渲染出来。
-- Host 半对 `fs` 的使用只有一处：对工具参数 `path` 做 `statSync`。
-
-## 许可
-
-MIT，见 [LICENSE](LICENSE)。
+**0.1.0** —— 卡片 + 标注/擦除/改尺寸，产物经 `/stage` 交回 agent 输入框。
