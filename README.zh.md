@@ -14,6 +14,22 @@
 | 文生图（人可直接敲） | 命令 `/image 一只北极熊站在浮冰上` |
 | 通道配置 / 拉模型 / 选模型 / 选尺寸 | 「图像工作台」页 + 插件详情页配置区 |
 
+### 技能 `/image` 也要装
+
+插件负责工具与卡片，**技能负责"在对话里触发它"**。仓库里带了一份：`skills/image/SKILL.md`。
+
+```powershell
+# Windows PowerShell
+New-Item -ItemType Directory -Force "$HOME\.dsh\skills\image" | Out-Null
+Copy-Item skills\image\SKILL.md "$HOME\.dsh\skills\image\SKILL.md" -Force
+```
+
+```sh
+# macOS / Linux
+mkdir -p ~/.dsh/skills/image && cp skills/image/SKILL.md ~/.dsh/skills/image/
+```
+
+技能热加载，复制完不需要重启；输入 `/image` 选中即可。
 ## 注册了什么
 
 | 组成部分 | 注册位置 |

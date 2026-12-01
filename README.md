@@ -7,6 +7,23 @@ No extra chat message, no agent turn.
 
 It also ships a settings panel (**图像工作台 / Image Workbench**) and text-to-image entry points.
 
+### The `/image` skill is installed separately
+
+The bundle ships the tools and the card; the **skill** is what lets you trigger it from the conversation.
+This repo ships one at `skills/image/SKILL.md`:
+
+```powershell
+# Windows PowerShell
+New-Item -ItemType Directory -Force "$HOME\.dsh\skills\image" | Out-Null
+Copy-Item skills\image\SKILL.md "$HOME\.dsh\skills\image\SKILL.md" -Force
+```
+
+```sh
+# macOS / Linux
+mkdir -p ~/.dsh/skills/image && cp skills/image/SKILL.md ~/.dsh/skills/image/
+```
+
+Skills hot-reload; no restart needed. Type `/image` to pick it.
 ## What it registers
 
 | Part | Registration |
